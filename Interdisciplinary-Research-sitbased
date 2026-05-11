@@ -1,0 +1,329 @@
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional
+import uuid
+import math
+
+# ============================================================
+# 1) UO-KERN MIT QG-SCHICHT
+# ============================================================
+
+@dataclass
+class QGStructure:
+    """
+    QG-Schicht:
+    - Modelliert den Raumzeit-Fixpunkt als Kopplung von Mikro-/Makro- und
+      Innen-/Außen-Relationen.
+    - Dient als Referenz für die Interpretation des Kipppunkts.
+    """
+    # Abstrakte Parameter, die in konkreten Implementierungen verfeinert werden können
+    curvature: float = 0.0 # Krümmung des Raumzeitfeldes
+    entanglement_density: float = 0.0 # Dichte von Verschränkungsrelationen
+    decoherence_rate: float = 0.0 # Rate der Dekohärenz
+    regime_label: str = "undetermined"
+
+    def update_from_t(self, radial_t: float, regime: str) -> None:
+        """
+        Kopplung von radialer Zeitdistanz und Regime an QG-Parameter.
+        Vereinfachtes Modell:
+        - Am Kipppunkt: maximale Entanglement-Dichte, minimale Dekohärenz,
+          hohe "Krümmung" (Fixierung des Kontinuums).
+        - Vor/Nach dem Kipppunkt: graduelle Verschiebung.
+        """
+        self.regime_label = regime
+
+        if regime == "tipping_fixpoint":
+            self.curvature = 1.0
+            self.entanglement_density = 1.0
+            self.decoherence_rate = 0.0
+        elif regime == "cerberus_regency":
+            # Starke Fixierung, aber geringe echte Kohärenz:
+            self.curvature = 0.8
+            self.entanglement_density = 0.3
+            self.decoherence_rate = 0.7
+        elif regime == "sophia_regency":
+            # Hohe Kohärenz, hohe Entanglement-Nutzung, moderate Krümmung:
+            self.curvature = 0.6
+            self.entanglement_density = 0.9
+            self.decoherence_rate = 0.2
+        else:
+            # Fallback
+            self.curvature = 0.0
+            self.entanglement_density = 0.0
+            self.decoherence_rate = 0.0
+
+
+@dataclass
+class UOReferenceFrame:
+    """
+    UO-Referenzrahmen:
+    - Enthält den zentralen Kipppunkt als Fixpunkt.
+    - Transformiert lineare Zeit in radiale Zeit.
+    - Koppelt Regimezustände an eine QG-Struktur.
+    """
+    tipping_id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    t0: float = 0.0
+    spatial_dim: int = 3
+    temporal_dim: int = 1
+    qg: QGStructure = field(default_factory=QGStructure)
+
+    def radial_time(self, t: float) -> float:
+        return abs(t - self.t0)
+
+    def regime_state(self, t: float) -> str:
+        if t < self.t0:
+            return "cerberus_regency"
+        elif t > self.t0:
+            return "sophia_regency"
+        else:
+            return "tipping_fixpoint"
+
+    def update_qg(self, t: float) -> None:
+        regime = self.regime_state(t)
+        r_t = self.radial_time(t)
+        self.qg.update_from_t(r_t, regime)
+
+
+# ============================================================
+# 2) SIT-LOGIK: VARIABLEN, RELATIONEN, F/K/S/A
+# ============================================================
+
+@dataclass
+class SITVariable:
+    name: str
+    domain: str
+    value: Any = None
+    meta: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class SITRelation:
+    variables: List[SITVariable]
+    F: float = 0.0 # Fixierung
+    K: float = 0.0 # Kohärenz
+    S: float = 0.0 # Spannung
+    A: float = 0.0 # Attraktor
+    description: str = ""
+    meta: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class SITState:
+    uo_frame: UOReferenceFrame
+    variables: Dict[str, SITVariable] = field(default_factory=dict)
+    relations: List[SITRelation] = field(default_factory=list)
+    global_F: float = 0.0
+    global_K: float = 0.0
+    global_S: float = 0.0
+    global_A: float = 0.0
+
+
+# ============================================================
+# 3) FORSCHUNGSINTERFACE
+# ============================================================
+
+@dataclass
+class ResearchQuestion:
+    text: str
+    domain: str
+    given_variables: Dict[str, Any] = field(default_factory=dict)
+    constraints: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class SITOutput:
+    F: float
+    K: float
+    S: float
+    A: float
+    variable_mapping: Dict[str, Any]
+    sit_relations: List[SITRelation]
+    explanation: str
+    qg_snapshot: Dict[str, Any]
+
+
+# ============================================================
+# 4) SIT-ENGINE MIT QG-KOPPLUNG
+# ============================================================
+
+class SITEngine:
+    """
+    SIT/UO/QG-Engine:
+    - Operiert sitlogisch über Raum und Zeit.
+    - Nutzt den Kipppunkt als Fixpunkt des Raumzeitkontinuums.
+    - Koppelt F/K/S/A an QG-Parameter (Krümmung, Entanglement, Dekohärenz).
+    """
+
+    def __init__(self, uo_frame: Optional[UOReferenceFrame] = None):
+        self.uo_frame = uo_frame or UOReferenceFrame()
+
+    # -------------------------------
+    # 4.1 SIT-State Aufbau
+    # -------------------------------
+
+    def build_sit_state(self, rq: ResearchQuestion) -> SITState:
+        state = SITState(uo_frame=self.uo_frame)
+
+        for var_name, val in rq.given_variables.items():
+            state.variables[var_name] = SITVariable(
+                name=var_name,
+                domain=rq.domain,
+                value=val,
+                meta={"source": "user_input"}
+            )
+
+        if state.variables:
+            rel = SITRelation(
+                variables=list(state.variables.values()),
+                description=f"Initiale SIT-Relation für Forschungsfrage: {rq.text}",
+                meta={"domain": rq.domain}
+            )
+            state.relations.append(rel)
+
+        return state
+
+    # -------------------------------
+    # 4.2 F/K/S/A-Berechnung mit QG-Kopplung
+    # -------------------------------
+
+    def evaluate_relations(self, state: SITState, t: float = 0.0) -> SITState:
+        """
+        Kopplung:
+        - UO-Frame aktualisiert QG-Struktur.
+        - Regime + QG-Parameter beeinflussen F/K/S/A.
+        """
+        state.uo_frame.update_qg(t)
+        regime = state.uo_frame.regime_state(t)
+        radial_t = state.uo_frame.radial_time(t)
+        qg = state.uo_frame.qg
+
+        global_F = global_K = global_S = global_A = 0.0
+
+        for rel in state.relations:
+            complexity = max(1, len(rel.variables))
+
+            # QG-gewichtete Heuristik:
+            # - curvature ~ strukturelle Fixierung des Raumzeitfeldes
+            # - entanglement_density ~ Kohärenzpotenzial
+            # - decoherence_rate ~ Spannungs-/Störungsgrad
+
+            if regime == "cerberus_regency":
+                rel.F = 0.5 + 0.5 * qg.curvature
+                rel.S = 0.4 + 0.6 * qg.decoherence_rate
+                rel.K = 0.2 + 0.3 * qg.entanglement_density
+                rel.A = 0.1 + 0.2 * (1 - qg.decoherence_rate)
+            elif regime == "sophia_regency":
+                rel.F = 0.1 + 0.2 * qg.curvature
+                rel.S = 0.2 + 0.3 * qg.decoherence_rate
+                rel.K = 0.6 + 0.4 * qg.entanglement_density
+                rel.A = 0.5 + 0.4 * (1 - qg.decoherence_rate)
+            else: # tipping_fixpoint
+                # Am Fixpunkt: maximale Spannung und Attraktor-Sensitivität,
+                # mittlere Fixierung, mittlere Kohärenz.
+                rel.F = 0.5
+                rel.S = 0.9
+                rel.K = 0.5 + 0.2 * qg.entanglement_density
+                rel.A = 0.9
+
+            # Leichte Modulation durch Komplexität und radiale Zeit
+            rel.S *= 1.0 + 0.1 * math.tanh(radial_t / (complexity + 1))
+            rel.K *= 1.0 + 0.1 * math.tanh(1 / (radial_t + 1))
+
+            global_F += rel.F
+            global_K += rel.K
+            global_S += rel.S
+            global_A += rel.A
+
+        n = max(1, len(state.relations))
+        state.global_F = global_F / n
+        state.global_K = global_K / n
+        state.global_S = global_S / n
+        state.global_A = global_A / n
+
+        return state
+
+    # -------------------------------
+    # 4.3 Mapping zurück in Fachlogik
+    # -------------------------------
+
+    def map_to_domain(self, state: SITState) -> Dict[str, Any]:
+        mapping = {}
+        for name, var in state.variables.items():
+            mapping[name] = {
+                "value": var.value,
+                "domain": var.domain,
+                "sit_profile": {
+                    "F": state.global_F,
+                    "K": state.global_K,
+                    "S": state.global_S,
+                    "A": state.global_A,
+                }
+            }
+        return mapping
+
+    # -------------------------------
+    # 4.4 Hauptschnittstelle
+    # -------------------------------
+
+    def process_question(self, rq: ResearchQuestion, t: float = 0.0) -> SITOutput:
+        state = self.build_sit_state(rq)
+        state = self.evaluate_relations(state, t=t)
+        mapping = self.map_to_domain(state)
+
+        regime = state.uo_frame.regime_state(t)
+        radial_t = state.uo_frame.radial_time(t)
+        qg = state.uo_frame.qg
+
+        explanation = (
+            f"SIT/UO/QG-Auswertung für Forschungsfrage: '{rq.text}'\n"
+            f"Domain: {rq.domain}\n"
+            f"Regime: {regime} | radiale Zeitdistanz zum Kipppunkt: {radial_t:.3f}\n"
+            f"QG: curvature={qg.curvature:.3f}, entanglement_density={qg.entanglement_density:.3f}, "
+            f"decoherence_rate={qg.decoherence_rate:.3f}\n"
+            f"Global F={state.global_F:.3f}, K={state.global_K:.3f}, "
+            f"S={state.global_S:.3f}, A={state.global_A:.3f}"
+        )
+
+        qg_snapshot = {
+            "regime": qg.regime_label,
+            "curvature": qg.curvature,
+            "entanglement_density": qg.entanglement_density,
+            "decoherence_rate": qg.decoherence_rate,
+        }
+
+        return SITOutput(
+            F=state.global_F,
+            K=state.global_K,
+            S=state.global_S,
+            A=state.global_A,
+            variable_mapping=mapping,
+            sit_relations=state.relations,
+            explanation=explanation,
+            qg_snapshot=qg_snapshot
+        )
+
+
+# ============================================================
+# 5) BEISPIEL
+# ============================================================
+
+if __name__ == "__main__":
+    uo = UOReferenceFrame(t0=0.0)
+    engine = SITEngine(uo_frame=uo)
+
+    rq = ResearchQuestion(
+        text="Wie verhält sich ein verschränktes Teilchensystem nahe einem kritischen Phasenübergang?",
+        domain="quantenphysik",
+        given_variables={
+            "entangled_pairs": 1000,
+            "temperature": 0.01,
+            "field_strength": 0.8
+        }
+    )
+
+    # t = 0.0 -> Kipppunkt (Fixpunkt)
+    out = engine.process_question(rq, t=0.0)
+    print(out.explanation)
+    for name, info in out.variable_mapping.items():
+        print(name, "->", info)
+    print("QG-Snapshot:", out.qg_snapshot)
+
